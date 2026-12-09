@@ -23,6 +23,15 @@ def main():
             f.write(DATA)
     except Exception:
         pass
+    verify()
+
+
+def verify():
+    """Re-read what we wrote and make sure it matches, byte for byte."""
+    with open("/output/entry.txt", "rb") as f:
+        written = f.read()
+    if written != DATA:
+        raise SystemExit("entry.txt mismatch after write")
 
 
 if __name__ == "__main__":
