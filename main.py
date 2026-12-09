@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Variant A: the alarm worked perfectly — on everyone except me.
+"""Variant A: the alarm did its job on the whole street — just not on me.
 
-Writes the excuse line to /output/entry.txt first (unguarded), then
-copies the same bytes to entry.txt in the repo root inside try/except
-so a read-only repo never crashes the run.
+The excuse line goes to /output/entry.txt first, with no guard around
+that write, because that file is the real deliverable. Afterwards we
+try to leave an identical copy next to this script as a convenience;
+if the repo directory is read-only that second write is skipped
+quietly instead of taking the run down with it.
 """
 
 import os
@@ -23,15 +25,27 @@ def main():
             f.write(DATA)
     except Exception:
         pass
-    verify()
+    if not confirm_written():
+        raise SystemExit("output check failed: entry.txt does not match the excuse line")
 
 
-def verify():
-    """Re-read what we wrote and make sure it matches, byte for byte."""
-    with open("/output/entry.txt", "rb") as f:
-        written = f.read()
-    if written != DATA:
-        raise SystemExit("entry.txt mismatch after write")
+def confirm_written():
+    """Read the file back from /output and check it against the line we intended.
+
+    Returns True only when the bytes on disk are exactly the bytes we
+    meant to put there; anything else (short read, extra data, a
+    different line) counts as a failure. This never writes anything,
+    so a passing run leaves the output untouched.
+    """
+    path = "/output/entry.txt"
+    with open(path, "rb") as handle:
+        on_disk = handle.read()
+    if len(on_disk) != len(DATA):
+        return False
+    for expected, actual in zip(DATA, on_disk):
+        if expected != actual:
+            return False
+    return True
 
 
 if __name__ == "__main__":
